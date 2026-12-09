@@ -716,8 +716,11 @@ func (r *panelSettingsResource) Schema(_ context.Context, _ resource.SchemaReque
 	for k, v := range panelSettingsV311Attributes() {
 		attrs[k] = v
 	}
+	for k, v := range panelSettingsV312Attributes() {
+		attrs[k] = v
+	}
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Manages 3x-ui panel settings (`/panel/api/setting/update`). This is a singleton resource — only one instance should exist per panel. All attributes are optional and default to the panel's built-in defaults, except `sub_profile_mode`, which is left unset so an existing panel value is kept. Set `restart_panel` to true if you want to restart the panel after applying changes (required for web listen/port/cert changes to take effect). Attributes mirror the panel's `AllSetting` model (Telegram, SMTP, LDAP, subscription, Discord, Happ, etc.).",
+		MarkdownDescription: "Manages 3x-ui panel settings (`/panel/api/setting/update`). This is a singleton resource — only one instance should exist per panel. All attributes are optional and default to the panel's built-in defaults, except `sub_profile_mode`, which is left unset so an existing panel value is kept. Set `restart_panel` to true if you want to restart the panel after applying changes (required for web listen/port/cert changes to take effect). Attributes mirror the panel's `AllSetting` model (Telegram, SMTP, LDAP, subscription, Discord, Happ, WeChat, and the 3.12 public-IP, network-traffic, MCP, and subscription rate-limit settings).",
 		Attributes:          attrs,
 	}
 }
@@ -934,6 +937,31 @@ type panelSettingsModel struct {
 	NodeDownThreshold types.Int64  `tfsdk:"node_down_threshold"`
 	SubClashRemoteDNS types.Bool   `tfsdk:"sub_clash_remote_dns"`
 
+	// 3.12 settings
+	PublicIPRefreshMinutes        types.Int64  `tfsdk:"public_ip_refresh_minutes"`
+	PublicIPv6Detect              types.Bool   `tfsdk:"public_ipv6_detect"`
+	PublicIPv4Override            types.String `tfsdk:"public_ipv4_override"`
+	PublicIPv6Override            types.String `tfsdk:"public_ipv6_override"`
+	NetworkTrafficMode            types.String `tfsdk:"network_traffic_mode"`
+	NetworkTrafficInterface       types.String `tfsdk:"network_traffic_interface"`
+	MCPEnable                     types.Bool   `tfsdk:"mcp_enable"`
+	SubHwidRejectWithConfig       types.Bool   `tfsdk:"sub_hwid_reject_with_config"`
+	SubRateLimitEnable            types.Bool   `tfsdk:"sub_rate_limit_enable"`
+	SubRateLimit                  types.Int64  `tfsdk:"sub_rate_limit"`
+	ExternalTrafficInformInterval types.Int64  `tfsdk:"external_traffic_inform_interval"`
+	RestartXrayOnClientDepleted   types.Bool   `tfsdk:"restart_xray_on_client_depleted"`
+	NodeTrafficFetchTimeout       types.Int64  `tfsdk:"node_traffic_fetch_timeout"`
+	WechatEnable                  types.Bool   `tfsdk:"wechat_enable"`
+	WechatMode                    types.String `tfsdk:"wechat_mode"`
+	WechatWebhookURL              types.String `tfsdk:"wechat_webhook_url"`
+	WechatToken                   types.String `tfsdk:"wechat_token"`
+	WechatLang                    types.String `tfsdk:"wechat_lang"`
+	WechatReportEnable            types.Bool   `tfsdk:"wechat_report_enable"`
+	WechatRunTime                 types.String `tfsdk:"wechat_run_time"`
+	WechatEnabledEvents           types.String `tfsdk:"wechat_enabled_events"`
+	WechatCPU                     types.Int64  `tfsdk:"wechat_cpu"`
+	WechatMemory                  types.Int64  `tfsdk:"wechat_memory"`
+
 	// Restart
 	RestartPanel types.Bool `tfsdk:"restart_panel"`
 }
@@ -1048,6 +1076,7 @@ func (r *panelSettingsResource) modelToPayload(m *panelSettingsModel) map[string
 	}
 	appendPanelSettingsV39(m, payload)
 	appendPanelSettingsV311(m, payload)
+	appendPanelSettingsV312(m, payload)
 	return payload
 }
 
@@ -1170,6 +1199,7 @@ func (r *panelSettingsResource) apiToModel(m map[string]any, state *panelSetting
 	state.WarpUpdateInterval = types.Int64Value(int64FromMap(m, "warpUpdateInterval"))
 	applyPanelSettingsV39(m, state)
 	applyPanelSettingsV311(m, state)
+	applyPanelSettingsV312(m, state)
 	restoreRedactedPanelSecrets(m, state, &prior)
 }
 

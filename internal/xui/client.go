@@ -62,7 +62,15 @@ func NewClient(cfg ClientConfig) (*Client, error) {
 		return nil, err
 	}
 	tr := &http.Transport{
-		TLSClientConfig: &tls.Config{InsecureSkipVerify: cfg.InsecureSkipVerify},
+		TLSClientConfig:     &tls.Config{InsecureSkipVerify: cfg.InsecureSkipVerify},
+		MaxIdleConns:        8,
+		MaxIdleConnsPerHost: 2,
+		// 3x-ui 3.12 closes new connections once a source holds 256 of them.
+		// Acceptance tests start a provider client per Terraform command and
+		// the default 90s idle timeout keeps every one of those open for the
+		// whole suite, so later tests see EOF. Drop idle connections quickly;
+		// the session cookie lives in the jar, so the next call just redials.
+		IdleConnTimeout: 5 * time.Second,
 	}
 	return &Client{
 		baseURL: u,
@@ -217,8 +225,39 @@ func truncate(b []byte, n int) string {
 	return s
 }
 
-func (c *Client) postJSON(path []string, payload any) (*APIResponse, error) {
+func (c *Client) endpoint(path []string, query url.Values) (string, error) {
 	endpoint, err := c.join(path...)
+	if err != nil {
+		return "", err
+	}
+	if len(query) > 0 {
+		endpoint += "?" + query.Encode()
+	}
+	return endpoint, nil
+}
+
+func (c *Client) postJSON(path []string, payload any) (*APIResponse, error) {
+	return c.doJSON(http.MethodPost, path, nil, payload)
+}
+
+func (c *Client) postJSONQuery(path []string, query url.Values, payload any) (*APIResponse, error) {
+	return c.doJSON(http.MethodPost, path, query, payload)
+}
+
+func (c *Client) putJSONQuery(path []string, query url.Values, payload any) (*APIResponse, error) {
+	return c.doJSON(http.MethodPut, path, query, payload)
+}
+
+func (c *Client) patchJSONQuery(path []string, query url.Values, payload any) (*APIResponse, error) {
+	return c.doJSON(http.MethodPatch, path, query, payload)
+}
+
+func (c *Client) deleteQuery(path []string, query url.Values) (*APIResponse, error) {
+	return c.doJSON(http.MethodDelete, path, query, nil)
+}
+
+func (c *Client) doJSON(method string, path []string, query url.Values, payload any) (*APIResponse, error) {
+	endpoint, err := c.endpoint(path, query)
 	if err != nil {
 		return nil, err
 	}
@@ -229,7 +268,7 @@ func (c *Client) postJSON(path []string, payload any) (*APIResponse, error) {
 			return nil, err
 		}
 	}
-	return c.requestJSON(http.MethodPost, endpoint, body)
+	return c.requestJSON(method, endpoint, body)
 }
 
 func (c *Client) get(path []string) (*APIResponse, error) {
@@ -301,13 +340,17 @@ func shouldRetrySession(status int) bool {
 }
 
 func (c *Client) postForm(path []string, payload map[string]string) (*APIResponse, error) {
-	endpoint, err := c.join(path...)
-	if err != nil {
-		return nil, err
-	}
 	form := url.Values{}
 	for k, v := range payload {
 		form.Set(k, v)
+	}
+	return c.postFormValues(path, form)
+}
+
+func (c *Client) postFormValues(path []string, form url.Values) (*APIResponse, error) {
+	endpoint, err := c.join(path...)
+	if err != nil {
+		return nil, err
 	}
 	return c.requestForm(endpoint, form)
 }

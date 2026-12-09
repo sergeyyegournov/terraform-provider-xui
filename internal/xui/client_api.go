@@ -37,6 +37,9 @@ type PanelClientRecord struct {
 	AllowedIPs        string        `json:"allowedIPs,omitempty"`
 	KeepAlive         KeepAliveWire `json:"keepAlive"`
 	ForwardedPorts    string        `json:"forwardedPorts,omitempty"`
+	Secret            string        `json:"secret,omitempty"`
+	AdTag             string        `json:"adTag,omitempty"`
+	WgDeviceLimit     int           `json:"wgDeviceLimit,omitempty"`
 }
 
 // PanelClientInput is the client body for POST add and update (model.Client wire shape).
@@ -71,6 +74,9 @@ type PanelClientInput struct {
 	AllowedIPs        []string       `json:"allowedIPs,omitempty"`
 	KeepAlive         *KeepAliveWire `json:"keepAlive,omitempty"`
 	ForwardedPorts    string         `json:"forwardedPorts,omitempty"`
+	Secret            string         `json:"secret,omitempty"`
+	AdTag             string         `json:"adTag,omitempty"`
+	WgDeviceLimit     int            `json:"wgDeviceLimit,omitempty"`
 }
 
 // ClientGetResult is the payload from GET /panel/api/clients/get/:email.

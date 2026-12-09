@@ -10,25 +10,31 @@ func TestAPIToModelKeepsConfiguredSecretWhenPanelRedactsIt(t *testing.T) {
 	t.Parallel()
 
 	state := &panelSettingsModel{
-		TgBotToken:      types.StringValue("telegram-secret"),
-		SmtpPassword:    types.StringValue("smtp-secret"),
-		LdapPassword:    types.StringValue("ldap-secret"),
-		DiscordBotToken: types.StringValue("discord-secret"),
-		TwoFactorToken:  types.StringValue("totp-secret"),
-		WebPort:         types.Int64Value(2053),
+		TgBotToken:       types.StringValue("telegram-secret"),
+		SmtpPassword:     types.StringValue("smtp-secret"),
+		LdapPassword:     types.StringValue("ldap-secret"),
+		DiscordBotToken:  types.StringValue("discord-secret"),
+		TwoFactorToken:   types.StringValue("totp-secret"),
+		WechatWebhookURL: types.StringValue("https://wechat.example/hook"),
+		WechatToken:      types.StringValue("wechat-secret"),
+		WebPort:          types.Int64Value(2053),
 	}
 	api := map[string]any{
-		"webPort":            float64(8443),
-		"tgBotToken":         "",
-		"hasTgBotToken":      true,
-		"smtpPassword":       "",
-		"hasSmtpPassword":    true,
-		"ldapPassword":       "   ",
-		"hasLdapPassword":    true,
-		"discordBotToken":    "",
-		"hasDiscordBotToken": true,
-		"twoFactorToken":     "",
-		"hasTwoFactorToken":  true,
+		"webPort":             float64(8443),
+		"tgBotToken":          "",
+		"hasTgBotToken":       true,
+		"smtpPassword":        "",
+		"hasSmtpPassword":     true,
+		"ldapPassword":        "   ",
+		"hasLdapPassword":     true,
+		"discordBotToken":     "",
+		"hasDiscordBotToken":  true,
+		"twoFactorToken":      "",
+		"hasTwoFactorToken":   true,
+		"wechatWebhookURL":    "",
+		"hasWechatWebhookURL": true,
+		"wechatToken":         "",
+		"hasWechatToken":      true,
 	}
 
 	(&panelSettingsResource{}).apiToModel(api, state)
@@ -47,6 +53,8 @@ func TestAPIToModelKeepsConfiguredSecretWhenPanelRedactsIt(t *testing.T) {
 	assertSecret("ldapPassword", state.LdapPassword.ValueString(), "ldap-secret")
 	assertSecret("discordBotToken", state.DiscordBotToken.ValueString(), "discord-secret")
 	assertSecret("twoFactorToken", state.TwoFactorToken.ValueString(), "totp-secret")
+	assertSecret("wechatWebhookURL", state.WechatWebhookURL.ValueString(), "https://wechat.example/hook")
+	assertSecret("wechatToken", state.WechatToken.ValueString(), "wechat-secret")
 }
 
 func TestAPIToModelDropsSecretWhenPanelReportsItUnset(t *testing.T) {

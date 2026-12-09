@@ -30,7 +30,7 @@ func (r *xrayTemplateResource) Metadata(_ context.Context, _ resource.MetadataRe
 
 func (r *xrayTemplateResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Manages full Xray template config JSON (`/panel/api/xray/update`). This is intentionally unopinionated: provide the full template JSON body and optionally restart Xray after apply.",
+		MarkdownDescription: "Manages full Xray template config JSON (`/panel/api/xray/update`). This is intentionally unopinionated: provide the full template JSON body and optionally restart Xray after apply. On the first start of 3x-ui 3.12 the panel rewrites freedom final rules once (`blockDelay` becomes `delay`, and `delay` / `logLevel` are removed from rules that do not block). An `xui_xray_template` still holding the old shape plans a revert. Xray-core 26.11.9 also refuses an unencrypted VLESS or Trojan outbound whose server is in `100.64.0.0/10`, `198.18.0.0/15`, or another non-RFC 1918 private range, and it refuses a geodata schedule that is not a `.dat`, has more than 100 assets, an unparseable cron, or an `@every` interval under one minute.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:            true,

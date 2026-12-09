@@ -3,12 +3,12 @@
 page_title: "xui_inbound Resource - xui"
 subcategory: ""
 description: |-
-  A single 3x-ui / Xray inbound. Scalar fields mirror the panel export; settings, stream_settings, and sniffing are the same JSON strings as in an export (usually via jsonencode() or a heredoc). On update, any clients array inside settings is ignored and the panel’s current clients are preserved so separate client resources (e.g. xui_vless_client) keep working.
+  A single 3x-ui / Xray inbound. Scalar fields mirror the panel export; settings, stream_settings, and sniffing are the same JSON strings as in an export (usually via jsonencode() or a heredoc). On update, any clients array inside settings is ignored and the panel’s current clients are preserved so separate client resources (e.g. xui_vless_client) keep working. 3x-ui 3.12 rejects XDRIVE storage and TUN leak-block values the bundled Xray core will not start, and it rejects WireGuard or AmneziaWG allowedIPs that overlap another client.
 ---
 
 # xui_inbound (Resource)
 
-A single 3x-ui / Xray inbound. Scalar fields mirror the panel export; `settings`, `stream_settings`, and `sniffing` are the same JSON strings as in an export (usually via `jsonencode()` or a heredoc). On **update**, any `clients` array inside `settings` is **ignored** and the panel’s current clients are preserved so separate client resources (e.g. `xui_vless_client`) keep working.
+A single 3x-ui / Xray inbound. Scalar fields mirror the panel export; `settings`, `stream_settings`, and `sniffing` are the same JSON strings as in an export (usually via `jsonencode()` or a heredoc). On **update**, any `clients` array inside `settings` is **ignored** and the panel’s current clients are preserved so separate client resources (e.g. `xui_vless_client`) keep working. 3x-ui 3.12 rejects XDRIVE storage and TUN leak-block values the bundled Xray core will not start, and it rejects WireGuard or AmneziaWG `allowedIPs` that overlap another client.
 
 ## Example Usage
 
@@ -51,6 +51,7 @@ resource "xui_inbound" "example" {
 - `exclude_from_sub` (Boolean) When true, omit this inbound from subscription output while it keeps serving (`excludeFromSub`).
 - `expiry_time` (Number) Expiry time in milliseconds since Unix epoch (0 = never); export field `expiryTime`.
 - `listen` (String) Listen address; empty means all interfaces (panel default).
+- `preserve_client_traffic` (Boolean) Keep per-client usage when this inbound's scheduled traffic reset runs (`preserveClientTraffic`). Added in 3x-ui 3.12. Omitting the field on an older panel is ignored.
 - `remark` (String) Inbound remark / display name.
 - `sniffing` (String) `sniffing` JSON string from export. Compared with JSON semantic equality.
 - `sub_sort_index` (Number) Sort order of this inbound's links in subscription output (`subSortIndex`). Lower comes first; negatives are allowed. `0` is stored as `1`.

@@ -22,6 +22,8 @@ func panelSecretSlots(m *panelSettingsModel) []panelSecretSlot {
 		{hasKey: "hasSmtpPassword", clearKey: "clearSmtpPassword", value: &m.SmtpPassword},
 		{hasKey: "hasLdapPassword", clearKey: "clearLdapPassword", value: &m.LdapPassword},
 		{hasKey: "hasDiscordBotToken", clearKey: "clearDiscordBotToken", value: &m.DiscordBotToken},
+		{hasKey: "hasWechatWebhookURL", clearKey: "clearWechatWebhookURL", value: &m.WechatWebhookURL},
+		{hasKey: "hasWechatToken", clearKey: "clearWechatToken", value: &m.WechatToken},
 		{hasKey: "hasTwoFactorToken", value: &m.TwoFactorToken},
 	}
 }

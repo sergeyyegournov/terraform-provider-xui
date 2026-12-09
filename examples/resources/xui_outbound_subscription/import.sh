@@ -1,0 +1,1 @@
+terraform import xui_outbound_subscription.example 1

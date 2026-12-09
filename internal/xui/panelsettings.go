@@ -8,14 +8,16 @@ import (
 )
 
 var panelSettingsReadOnlyKeys = map[string]struct{}{
-	"hasTgBotToken":      {},
-	"hasTwoFactorToken":  {},
-	"hasLdapPassword":    {},
-	"hasApiToken":        {},
-	"hasWarpSecret":      {},
-	"hasNordSecret":      {},
-	"hasSmtpPassword":    {},
-	"hasDiscordBotToken": {},
+	"hasTgBotToken":       {},
+	"hasTwoFactorToken":   {},
+	"hasLdapPassword":     {},
+	"hasApiToken":         {},
+	"hasWarpSecret":       {},
+	"hasNordSecret":       {},
+	"hasSmtpPassword":     {},
+	"hasDiscordBotToken":  {},
+	"hasWechatWebhookURL": {},
+	"hasWechatToken":      {},
 }
 
 // deprecatedPanelSettingsKeys are no longer accepted by current AllSetting

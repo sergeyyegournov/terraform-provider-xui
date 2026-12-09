@@ -39,7 +39,7 @@ func (r *inboundResource) Metadata(_ context.Context, _ resource.MetadataRequest
 
 func (r *inboundResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "A single 3x-ui / Xray inbound. Scalar fields mirror the panel export; `settings`, `stream_settings`, and `sniffing` are the same JSON strings as in an export (usually via `jsonencode()` or a heredoc). On **update**, any `clients` array inside `settings` is **ignored** and the panel’s current clients are preserved so separate client resources (e.g. `xui_vless_client`) keep working.",
+		MarkdownDescription: "A single 3x-ui / Xray inbound. Scalar fields mirror the panel export; `settings`, `stream_settings`, and `sniffing` are the same JSON strings as in an export (usually via `jsonencode()` or a heredoc). On **update**, any `clients` array inside `settings` is **ignored** and the panel’s current clients are preserved so separate client resources (e.g. `xui_vless_client`) keep working. 3x-ui 3.12 rejects XDRIVE storage and TUN leak-block values the bundled Xray core will not start, and it rejects WireGuard or AmneziaWG `allowedIPs` that overlap another client.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.Int64Attribute{
 				Computed:            true,
@@ -100,6 +100,12 @@ func (r *inboundResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 			},
 			"exclude_from_sub": schema.BoolAttribute{
 				MarkdownDescription: "When true, omit this inbound from subscription output while it keeps serving (`excludeFromSub`).",
+				Optional:            true,
+				Computed:            true,
+				Default:             booldefault.StaticBool(false),
+			},
+			"preserve_client_traffic": schema.BoolAttribute{
+				MarkdownDescription: "Keep per-client usage when this inbound's scheduled traffic reset runs (`preserveClientTraffic`). Added in 3x-ui 3.12. Omitting the field on an older panel is ignored.",
 				Optional:            true,
 				Computed:            true,
 				Default:             booldefault.StaticBool(false),
@@ -173,25 +179,26 @@ func (r *inboundResource) Configure(_ context.Context, req resource.ConfigureReq
 }
 
 type inboundModel struct {
-	ID              types.Int64          `tfsdk:"id"`
-	Protocol        types.String         `tfsdk:"protocol"`
-	Remark          types.String         `tfsdk:"remark"`
-	Listen          types.String         `tfsdk:"listen"`
-	Port            types.Int64          `tfsdk:"port"`
-	Enable          types.Bool           `tfsdk:"enable"`
-	ExpiryTime      types.Int64          `tfsdk:"expiry_time"`
-	TrafficReset    types.String         `tfsdk:"traffic_reset"`
-	TrafficResetDay types.Int64          `tfsdk:"traffic_reset_day"`
-	DisableFlow     types.Bool           `tfsdk:"disable_flow"`
-	ExcludeFromSub  types.Bool           `tfsdk:"exclude_from_sub"`
-	SubSortIndex    types.Int64          `tfsdk:"sub_sort_index"`
-	Total           types.Int64          `tfsdk:"total"`
-	Settings        types.String         `tfsdk:"settings"`
-	StreamSettings  jsontypes.Normalized `tfsdk:"stream_settings"`
-	Sniffing        jsontypes.Normalized `tfsdk:"sniffing"`
-	Tag             types.String         `tfsdk:"tag"`
-	PublicIPv4      types.String         `tfsdk:"public_ipv4"`
-	PublicIPv6      types.String         `tfsdk:"public_ipv6"`
+	ID                    types.Int64          `tfsdk:"id"`
+	Protocol              types.String         `tfsdk:"protocol"`
+	Remark                types.String         `tfsdk:"remark"`
+	Listen                types.String         `tfsdk:"listen"`
+	Port                  types.Int64          `tfsdk:"port"`
+	Enable                types.Bool           `tfsdk:"enable"`
+	ExpiryTime            types.Int64          `tfsdk:"expiry_time"`
+	TrafficReset          types.String         `tfsdk:"traffic_reset"`
+	TrafficResetDay       types.Int64          `tfsdk:"traffic_reset_day"`
+	DisableFlow           types.Bool           `tfsdk:"disable_flow"`
+	ExcludeFromSub        types.Bool           `tfsdk:"exclude_from_sub"`
+	PreserveClientTraffic types.Bool           `tfsdk:"preserve_client_traffic"`
+	SubSortIndex          types.Int64          `tfsdk:"sub_sort_index"`
+	Total                 types.Int64          `tfsdk:"total"`
+	Settings              types.String         `tfsdk:"settings"`
+	StreamSettings        jsontypes.Normalized `tfsdk:"stream_settings"`
+	Sniffing              jsontypes.Normalized `tfsdk:"sniffing"`
+	Tag                   types.String         `tfsdk:"tag"`
+	PublicIPv4            types.String         `tfsdk:"public_ipv4"`
+	PublicIPv6            types.String         `tfsdk:"public_ipv6"`
 }
 
 func (r *inboundResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -213,23 +220,24 @@ func (r *inboundResource) Create(ctx context.Context, req resource.CreateRequest
 		return
 	}
 	payload := map[string]any{
-		"remark":          plan.Remark.ValueString(),
-		"listen":          plan.Listen.ValueString(),
-		"port":            plan.Port.ValueInt64(),
-		"protocol":        plan.Protocol.ValueString(),
-		"settings":        canonicalizeInboundSettings(plan.Settings.ValueString()),
-		"streamSettings":  compactJSON(plan.StreamSettings.ValueString()),
-		"sniffing":        compactJSON(plan.Sniffing.ValueString()),
-		"enable":          plan.Enable.ValueBool(),
-		"expiryTime":      plan.ExpiryTime.ValueInt64(),
-		"trafficReset":    plan.TrafficReset.ValueString(),
-		"trafficResetDay": plan.TrafficResetDay.ValueInt64(),
-		"disableFlow":     plan.DisableFlow.ValueBool(),
-		"excludeFromSub":  plan.ExcludeFromSub.ValueBool(),
-		"subSortIndex":    normalizeSubSortIndex(plan.SubSortIndex.ValueInt64()),
-		"total":           plan.Total.ValueInt64(),
-		"up":              0,
-		"down":            0,
+		"remark":                plan.Remark.ValueString(),
+		"listen":                plan.Listen.ValueString(),
+		"port":                  plan.Port.ValueInt64(),
+		"protocol":              plan.Protocol.ValueString(),
+		"settings":              canonicalizeInboundSettings(plan.Settings.ValueString()),
+		"streamSettings":        compactJSON(plan.StreamSettings.ValueString()),
+		"sniffing":              compactJSON(plan.Sniffing.ValueString()),
+		"enable":                plan.Enable.ValueBool(),
+		"expiryTime":            plan.ExpiryTime.ValueInt64(),
+		"trafficReset":          plan.TrafficReset.ValueString(),
+		"trafficResetDay":       plan.TrafficResetDay.ValueInt64(),
+		"disableFlow":           plan.DisableFlow.ValueBool(),
+		"excludeFromSub":        plan.ExcludeFromSub.ValueBool(),
+		"preserveClientTraffic": plan.PreserveClientTraffic.ValueBool(),
+		"subSortIndex":          normalizeSubSortIndex(plan.SubSortIndex.ValueInt64()),
+		"total":                 plan.Total.ValueInt64(),
+		"up":                    0,
+		"down":                  0,
 	}
 	plan.SubSortIndex = types.Int64Value(normalizeSubSortIndex(plan.SubSortIndex.ValueInt64()))
 	raw, err := r.client.AddInbound(payload)
@@ -306,9 +314,10 @@ func (r *inboundResource) Read(ctx context.Context, req resource.ReadRequest, re
 	state.TrafficResetDay = types.Int64Value(int64(trDay))
 	state.DisableFlow = types.BoolValue(boolFromMap(m, "disableFlow"))
 	state.ExcludeFromSub = types.BoolValue(boolFromMap(m, "excludeFromSub"))
+	state.PreserveClientTraffic = types.BoolValue(boolFromMap(m, "preserveClientTraffic"))
 	state.SubSortIndex = types.Int64Value(subSortIndexFromMap(m))
 	state.Total = types.Int64Value(int64FromMap(m, "total"))
-	state.Settings = types.StringValue(canonicalizeInboundSettings(jsonStringFromMap(m, "settings")))
+	state.Settings = types.StringValue(settingsFromPanel(jsonStringFromMap(m, "settings")))
 	state.StreamSettings = jsontypes.NewNormalizedValue(panelJSONObject(jsonStringFromMap(m, "streamSettings")))
 	state.Sniffing = jsontypes.NewNormalizedValue(panelJSONObject(jsonStringFromMap(m, "sniffing")))
 	state.Tag = types.StringValue(stringFromMap(m, "tag"))
@@ -359,7 +368,7 @@ func (r *inboundResource) Update(ctx context.Context, req resource.UpdateRequest
 	}
 	if !inboundUserManagedFieldsChanged(plan, state) {
 		state.Tag = types.StringValue(stringFromMap(cur, "tag"))
-		state.Settings = types.StringValue(canonicalizeInboundSettings(jsonStringFromMap(cur, "settings")))
+		state.Settings = types.StringValue(settingsFromPanel(jsonStringFromMap(cur, "settings")))
 		state.StreamSettings = jsontypes.NewNormalizedValue(panelJSONObject(jsonStringFromMap(cur, "streamSettings")))
 		state.Sniffing = jsontypes.NewNormalizedValue(panelJSONObject(jsonStringFromMap(cur, "sniffing")))
 		status, err := r.client.GetStatusPublicIP()
@@ -379,25 +388,26 @@ func (r *inboundResource) Update(ctx context.Context, req resource.UpdateRequest
 		return
 	}
 	payload := map[string]any{
-		"id":              int(state.ID.ValueInt64()),
-		"remark":          plan.Remark.ValueString(),
-		"listen":          plan.Listen.ValueString(),
-		"port":            plan.Port.ValueInt64(),
-		"protocol":        plan.Protocol.ValueString(),
-		"settings":        canonicalizeInboundSettings(settingsMerged),
-		"streamSettings":  compactJSON(plan.StreamSettings.ValueString()),
-		"sniffing":        compactJSON(plan.Sniffing.ValueString()),
-		"enable":          plan.Enable.ValueBool(),
-		"expiryTime":      plan.ExpiryTime.ValueInt64(),
-		"trafficReset":    plan.TrafficReset.ValueString(),
-		"trafficResetDay": plan.TrafficResetDay.ValueInt64(),
-		"disableFlow":     plan.DisableFlow.ValueBool(),
-		"excludeFromSub":  plan.ExcludeFromSub.ValueBool(),
-		"subSortIndex":    normalizeSubSortIndex(plan.SubSortIndex.ValueInt64()),
-		"total":           plan.Total.ValueInt64(),
-		"up":              int64FromMap(cur, "up"),
-		"down":            int64FromMap(cur, "down"),
-		"allTime":         int64FromMap(cur, "allTime"),
+		"id":                    int(state.ID.ValueInt64()),
+		"remark":                plan.Remark.ValueString(),
+		"listen":                plan.Listen.ValueString(),
+		"port":                  plan.Port.ValueInt64(),
+		"protocol":              plan.Protocol.ValueString(),
+		"settings":              canonicalizeInboundSettings(settingsMerged),
+		"streamSettings":        compactJSON(plan.StreamSettings.ValueString()),
+		"sniffing":              compactJSON(plan.Sniffing.ValueString()),
+		"enable":                plan.Enable.ValueBool(),
+		"expiryTime":            plan.ExpiryTime.ValueInt64(),
+		"trafficReset":          plan.TrafficReset.ValueString(),
+		"trafficResetDay":       plan.TrafficResetDay.ValueInt64(),
+		"disableFlow":           plan.DisableFlow.ValueBool(),
+		"excludeFromSub":        plan.ExcludeFromSub.ValueBool(),
+		"preserveClientTraffic": plan.PreserveClientTraffic.ValueBool(),
+		"subSortIndex":          normalizeSubSortIndex(plan.SubSortIndex.ValueInt64()),
+		"total":                 plan.Total.ValueInt64(),
+		"up":                    int64FromMap(cur, "up"),
+		"down":                  int64FromMap(cur, "down"),
+		"allTime":               int64FromMap(cur, "allTime"),
 	}
 	if _, err := r.client.UpdateInbound(int(state.ID.ValueInt64()), payload); err != nil {
 		resp.Diagnostics.AddError("API error", err.Error())
@@ -430,8 +440,9 @@ func (r *inboundResource) Update(ctx context.Context, req resource.UpdateRequest
 			state.Tag = types.StringValue(stringFromMap(m, "tag"))
 			state.Enable = types.BoolValue(boolFromMap(m, "enable"))
 			state.ExcludeFromSub = types.BoolValue(boolFromMap(m, "excludeFromSub"))
+			state.PreserveClientTraffic = types.BoolValue(boolFromMap(m, "preserveClientTraffic"))
 			state.SubSortIndex = types.Int64Value(subSortIndexFromMap(m))
-			state.Settings = types.StringValue(canonicalizeInboundSettings(jsonStringFromMap(m, "settings")))
+			state.Settings = types.StringValue(settingsFromPanel(jsonStringFromMap(m, "settings")))
 			state.StreamSettings = jsontypes.NewNormalizedValue(panelJSONObject(jsonStringFromMap(m, "streamSettings")))
 			state.Sniffing = jsontypes.NewNormalizedValue(panelJSONObject(jsonStringFromMap(m, "sniffing")))
 		}
@@ -475,6 +486,9 @@ func inboundUserManagedFieldsChanged(plan, state inboundModel) bool {
 		return true
 	}
 	if plan.ExcludeFromSub.ValueBool() != state.ExcludeFromSub.ValueBool() {
+		return true
+	}
+	if plan.PreserveClientTraffic.ValueBool() != state.PreserveClientTraffic.ValueBool() {
 		return true
 	}
 	if normalizeSubSortIndex(plan.SubSortIndex.ValueInt64()) != normalizeSubSortIndex(state.SubSortIndex.ValueInt64()) {

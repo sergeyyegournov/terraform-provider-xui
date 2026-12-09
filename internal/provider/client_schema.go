@@ -105,7 +105,7 @@ func clientCommonSchemaAttributes(idDesc string) map[string]schema.Attribute {
 			Default:             stringdefault.StaticString(""),
 		},
 		"client_host_rule_ids": schema.ListAttribute{
-			MarkdownDescription: "Host rule IDs this client's subscriptions are bound to (`clientHostRuleIds`). Omit to leave the panel value unchanged; set to `[]` to clear. Hosts themselves are not managed by this provider yet.",
+			MarkdownDescription: "Host rule IDs this client's subscriptions are bound to (`clientHostRuleIds`). Omit to leave the panel value unchanged; set to `[]` to clear. Host groups are `xui_host_group`.",
 			ElementType:         types.Int64Type,
 			Optional:            true,
 			Computed:            true,

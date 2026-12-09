@@ -3,12 +3,12 @@
 page_title: "xui_panel_settings Resource - xui"
 subcategory: ""
 description: |-
-  Manages 3x-ui panel settings (/panel/api/setting/update). This is a singleton resource — only one instance should exist per panel. All attributes are optional and default to the panel's built-in defaults, except sub_profile_mode, which is left unset so an existing panel value is kept. Set restart_panel to true if you want to restart the panel after applying changes (required for web listen/port/cert changes to take effect). Attributes mirror the panel's AllSetting model (Telegram, SMTP, LDAP, subscription, Discord, Happ, etc.).
+  Manages 3x-ui panel settings (/panel/api/setting/update). This is a singleton resource — only one instance should exist per panel. All attributes are optional and default to the panel's built-in defaults, except sub_profile_mode, which is left unset so an existing panel value is kept. Set restart_panel to true if you want to restart the panel after applying changes (required for web listen/port/cert changes to take effect). Attributes mirror the panel's AllSetting model (Telegram, SMTP, LDAP, subscription, Discord, Happ, WeChat, and the 3.12 public-IP, network-traffic, MCP, and subscription rate-limit settings).
 ---
 
 # xui_panel_settings (Resource)
 
-Manages 3x-ui panel settings (`/panel/api/setting/update`). This is a singleton resource — only one instance should exist per panel. All attributes are optional and default to the panel's built-in defaults, except `sub_profile_mode`, which is left unset so an existing panel value is kept. Set `restart_panel` to true if you want to restart the panel after applying changes (required for web listen/port/cert changes to take effect). Attributes mirror the panel's `AllSetting` model (Telegram, SMTP, LDAP, subscription, Discord, Happ, etc.).
+Manages 3x-ui panel settings (`/panel/api/setting/update`). This is a singleton resource — only one instance should exist per panel. All attributes are optional and default to the panel's built-in defaults, except `sub_profile_mode`, which is left unset so an existing panel value is kept. Set `restart_panel` to true if you want to restart the panel after applying changes (required for web listen/port/cert changes to take effect). Attributes mirror the panel's `AllSetting` model (Telegram, SMTP, LDAP, subscription, Discord, Happ, WeChat, and the 3.12 public-IP, network-traffic, MCP, and subscription rate-limit settings).
 
 ## Example Usage
 
@@ -64,6 +64,7 @@ resource "xui_panel_settings" "this" {
 - `expire_diff` (Number) Expiration warning threshold in days.
 - `external_sub_user_agent` (String) User-Agent sent when the panel fetches an external subscription (`externalSubUserAgent`).
 - `external_traffic_inform_enable` (Boolean) Enable external traffic reporting.
+- `external_traffic_inform_interval` (Number) Minutes between external traffic reports (`externalTrafficInformInterval`).
 - `external_traffic_inform_uri` (String) URI for external traffic reporting.
 - `happ_link_enable` (Boolean) Include Happ deep links in subscription output (`happLinkEnable`).
 - `ip_limit_allowlist` (String) Comma-separated IPs/CIDRs exempt from per-client IP limiting (`ipLimitAllowlist`).
@@ -88,13 +89,22 @@ resource "xui_panel_settings" "this" {
 - `ldap_user_attr` (String) LDAP attribute for username (e.g. `mail` or `uid`).
 - `ldap_user_filter` (String) LDAP user search filter.
 - `ldap_vless_field` (String) LDAP attribute mapped to VLESS identity.
+- `mcp_enable` (Boolean) Enable the built-in MCP endpoint at `/panel/api/mcp` (`mcpEnable`). Off by default. The provider does not call that endpoint.
+- `network_traffic_interface` (String) Interface used when `network_traffic_mode` is `manual` (`networkTrafficInterface`).
+- `network_traffic_mode` (String) How the overview counts host network traffic (`networkTrafficMode`): `legacy`, `auto`, or `manual`.
 - `node_down_threshold` (Number) Consecutive failed node checks before a `node.down` alert (`nodeDownThreshold`; 1–100).
+- `node_traffic_fetch_timeout` (Number) Seconds the master waits for a node traffic fetch (`nodeTrafficFetchTimeout`).
 - `outbound_down_threshold` (Number) Consecutive failed observatory probes before an outbound.down event fires.
 - `page_size` (Number) Number of items per page in lists.
 - `panel_proxy` (String) Proxy URL used by the panel for outbound requests (`panelOutbound`).
+- `public_ip_refresh_minutes` (Number) How often the panel refreshes its detected public address, in minutes (`publicIpRefreshMinutes`; 0–10080). `0` disables the refresh.
+- `public_ipv4_override` (String) Address shown instead of the detected public IPv4 (`publicIpv4Override`). Empty uses detection. This is what `xui_inbound` stores in `public_ipv4`.
+- `public_ipv6_detect` (Boolean) Also detect a public IPv6 address (`publicIpv6Detect`).
+- `public_ipv6_override` (String) Address shown instead of the detected public IPv6 (`publicIpv6Override`). Empty uses detection.
 - `reality_scan_candidates` (String) Comma-separated REALITY scan targets (`realityScanCandidates`).
 - `remark_model` (String) Remark template for inbounds (`remarkTemplate`).
 - `restart_panel` (Boolean) If true, restart the panel after applying settings changes. Required for web listen/port/cert changes to take effect.
+- `restart_xray_on_client_depleted` (Boolean) Restart Xray when a client hits expiry or quota (`restartXrayOnClientDepleted`). Separate from `restart_xray_on_client_disable`, which also covers a manual disable or delete.
 - `restart_xray_on_client_disable` (Boolean) Restart Xray when a client is disabled or deleted, including expiry and quota. Since 3x-ui v3.8.5 this also covers a manual disable or delete.
 - `session_max_age` (Number) Session maximum age in minutes.
 - `smtp_cpu` (Number) CPU usage threshold percentage for SMTP alerts.
@@ -151,6 +161,7 @@ resource "xui_panel_settings" "this" {
 - `sub_happ_tun_type` (String) Happ TUN type (`subHappTunType`).
 - `sub_hide_settings` (Boolean) Hide settings section in subscription pages.
 - `sub_host_sort_mode` (String) How subscription formats order host rules relative to inbounds (`subHostSortMode`): `inbound-first` or `hosts-first`.
+- `sub_hwid_reject_with_config` (Boolean) When a client is over its HWID limit, still return a subscription body that the client app can display (`subHwidRejectWithConfig`).
 - `sub_incy_announce_url` (String) Incy announcement URL (`subIncyAnnounceUrl`).
 - `sub_incy_app_auto_detect` (Boolean) Auto-detect Incy clients from the subscription User-Agent (`subIncyAppAutoDetect`).
 - `sub_incy_banner_bg_color` (String) Incy banner background color (`subIncyBannerBgColor`).
@@ -200,6 +211,8 @@ resource "xui_panel_settings" "this" {
 - `sub_port` (Number) Subscription server port.
 - `sub_profile_mode` (String) Subscription profile page mode (`subProfileMode`): `none`, `builtin`, or `custom`. Omit this attribute to keep the value stored on the panel. An upgraded panel that already has a profile URL is `custom`; a factory install is `none`. Setting `none` keeps a stored URL but stops sending it.
 - `sub_profile_url` (String) Subscription profile URL.
+- `sub_rate_limit` (Number) Subscription fetches allowed per minute when the rate limit is on (`subRateLimit`; 1–1000).
+- `sub_rate_limit_enable` (Boolean) Rate-limit subscription fetches (`subRateLimitEnable`).
 - `sub_routing_rules` (String) Subscription global routing rules (plain text, not JSON).
 - `sub_show_identity_on_all_links` (Boolean) Include identity tokens on every subscription link (`subShowIdentityOnAllLinks`).
 - `sub_support_url` (String) Subscription support URL.
@@ -231,6 +244,16 @@ resource "xui_panel_settings" "this" {
 - `web_key_file` (String) Path to SSL private key file for the web panel.
 - `web_listen` (String) Web panel listen IP address (empty = all interfaces).
 - `web_port` (Number) Web panel port.
+- `wechat_cpu` (Number) CPU percent that raises a WeChat alert (`wechatCpu`; 0–100).
+- `wechat_enable` (Boolean) Send panel alerts to WeChat or WeCom (`wechatEnable`).
+- `wechat_enabled_events` (String) Comma-separated WeChat alert events (`wechatEnabledEvents`).
+- `wechat_lang` (String) Language for WeChat alerts (`wechatLang`).
+- `wechat_memory` (Number) Memory percent that raises a WeChat alert (`wechatMemory`; 0–100).
+- `wechat_mode` (String) WeChat delivery (`wechatMode`): `wecom` or `webhook`.
+- `wechat_report_enable` (Boolean) Send the scheduled WeChat report (`wechatReportEnable`).
+- `wechat_run_time` (String) Cron for the WeChat report (`wechatRunTime`).
+- `wechat_token` (String, Sensitive) Bearer token for a custom WeChat webhook (`wechatToken`). The panel redacts this on read. A blank value leaves the stored token in place.
+- `wechat_webhook_url` (String, Sensitive) WeCom or webhook URL (`wechatWebhookURL`). The panel redacts this on read. A blank value leaves the stored URL in place; clearing a URL this resource previously set sends `clearWechatWebhookURL`.
 
 ### Read-Only
 

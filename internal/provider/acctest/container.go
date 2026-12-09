@@ -29,7 +29,7 @@ import (
 // image3xUI is the pinned panel image. Bumping it is a one-line change plus a
 // `make testacc` run. Avoid `:latest` — that breaks test reproducibility.
 // Tags are published at https://github.com/mhsanaei/3x-ui/pkgs/container/3x-ui .
-const image3xUI = "ghcr.io/mhsanaei/3x-ui:v3.11.0"
+const image3xUI = "ghcr.io/mhsanaei/3x-ui:v3.12.0"
 
 // Panel describes a running 3x-ui panel reachable over HTTP(S).
 type Panel struct {
@@ -56,6 +56,11 @@ func StartPanel(ctx context.Context) (*Panel, func(), error) {
 	req := testcontainers.ContainerRequest{
 		Image:        image3xUI,
 		ExposedPorts: []string{panelPortTCP},
+		// Match 3x-ui's own e2e harness. The IP-limit jail is on unless this
+		// is set, and one LIMIT_IP line bans the caller for 30 minutes.
+		Env: map[string]string{
+			"XUI_ENABLE_FAIL2BAN": "false",
+		},
 		// The panel logs "Web server running HTTP on [::]:2053" after the
 		// Gin server binds the port. Match the capitalized prefix so we
 		// don't depend on whether HTTPS is configured.

@@ -41,6 +41,9 @@ type panelClientPlan struct {
 	AllowedIPs        []string
 	KeepAlive         types.String
 	ForwardedPorts    string
+	Secret            string
+	AdTag             string
+	WgDeviceLimit     int
 }
 
 func planToPanelClientInput(ctx context.Context, p panelClientPlan) xui.PanelClientInput {
@@ -103,6 +106,15 @@ func planToPanelClientInput(ctx context.Context, p panelClientPlan) xui.PanelCli
 	}
 	if p.ForwardedPorts != "" {
 		c.ForwardedPorts = p.ForwardedPorts
+	}
+	if p.Secret != "" {
+		c.Secret = p.Secret
+	}
+	if p.AdTag != "" {
+		c.AdTag = p.AdTag
+	}
+	if p.WgDeviceLimit > 0 {
+		c.WgDeviceLimit = p.WgDeviceLimit
 	}
 	if ids, ok := clientHostRuleIDsFromList(ctx, p.ClientHostRuleIDs); ok {
 		c.ClientHostRuleIDs = &ids
@@ -218,6 +230,9 @@ func finalizeClientHostRuleIDs(plan *types.List, rec xui.PanelClientRecord) {
 func panelClientIDFromRecord(rec xui.PanelClientRecord) string {
 	if uid := xui.PanelClientUUID(rec); uid != "" {
 		return uid
+	}
+	if rec.Secret != "" {
+		return rec.Secret
 	}
 	if rec.Password != "" {
 		return rec.Password

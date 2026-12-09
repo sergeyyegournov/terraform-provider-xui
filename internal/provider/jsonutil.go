@@ -118,6 +118,31 @@ func canonicalizeInboundSettings(s string) string {
 	return string(out)
 }
 
+// settingsFromPanel is the settings string stored after a panel read.
+func settingsFromPanel(raw string) string {
+	return ensureEmptyFallbacks(canonicalizeInboundSettings(raw))
+}
+
+// ensureEmptyFallbacks puts `"fallbacks": []` back when the panel omits the
+// key. 3x-ui 3.12 does not echo an empty fallback list, and a config that
+// sets one would otherwise plan forever. Call this only when storing state
+// from a read; the plan modifier must not invent the key.
+func ensureEmptyFallbacks(s string) string {
+	var m map[string]any
+	if err := json.Unmarshal([]byte(s), &m); err != nil || m == nil {
+		return s
+	}
+	if _, ok := m["fallbacks"]; ok {
+		return s
+	}
+	m["fallbacks"] = []any{}
+	out, err := json.Marshal(m)
+	if err != nil {
+		return s
+	}
+	return string(out)
+}
+
 // validateOptionalJSONString accepts empty/whitespace (panel default) but requires
 // valid JSON when a non-empty value is set.
 func validateOptionalJSONString(s, name string) error {
